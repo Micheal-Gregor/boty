@@ -24,6 +24,7 @@ export const DEFAULTS = {
   paysLocals: false, // always pay other shops on time
   suits: "math", // math | always | wronged | never
   sabotage: true, rescues: true, wantsFavors: false,
+  spite: false, // where sabotage has teeth (Cutthroat): guard the shop, catch culprits, and get even whatever it costs
   reserve: 1.5, // upkeeps of cash to keep back when investing
   reserveBig: 1.5, // the same, before a building move
   hireLeft: 5, buyLeft: 5, rentLeft: 1, shopLeft: 9, warehouseLeft: 12, improveLeft: 8, serviceLeft: 4,
@@ -47,7 +48,7 @@ export const STYLES = {
   empire: { label: "Empire Builder", stars: 3, blurb: "Borrows early, grows fast, ignores the neighbours.", loanLeft: 18, reserve: 1, reserveBig: 1, warehouseLeft: 9, shopLeft: 7, hireLeft: 4, sabotage: false },
   steady: { label: "Steady Hand", stars: 3, blurb: "Keeps a cushion, never over-builds, honours its contracts.", reserve: 3, reserveBig: 4, warehouseLeft: 99, paysLocals: true, sabotage: false },
   neighbour: { label: "Good Neighbour", stars: 4, blurb: "Gives work to locals, pays on time, rescues partners, only sues when wronged.", regard: "friend", routing: "locals", paysLocals: true, suits: "wronged", sabotage: false },
-  grudge: { label: "Grudge Holder", stars: 4, blurb: "A good neighbour until you cross it. Then it comes for you.", regard: "grudge", routing: "locals", paysLocals: true, suits: "wronged" },
+  grudge: { label: "Grudge Holder", stars: 4, blurb: "A good neighbour until you cross it. Then it gets even, even if that costs it the win.", regard: "grudge", routing: "locals", paysLocals: true, suits: "wronged", spite: true },
   shark: { label: "Shark", stars: 4, blurb: "Everyone's loss is its gain: stalls, sues and sabotages the lot.", regard: "all", routing: "bank", suits: "always", wantsFavors: true },
   giantkiller: { label: "Giant Killer", stars: 3, blurb: "Works with the pack, against whoever is in front.", regard: "leader", routing: "denyLeader", wantsFavors: true },
   dealmaker: { label: "Deal Maker", stars: 5, blurb: "Does the sums each time: helps when helping pays, turns when it doesn't.", regard: "threat" },
@@ -80,6 +81,20 @@ function grudgesOf(state, me) {
   return (other) => m.wrongs[`${other.id}>${me.id}`] ?? 0;
 }
 
+// The rival who has wronged us most (the better-off one, if it's a tie), or undefined.
+function nemesisOf(state, me) {
+  const wrongs = grudgesOf(state, me);
+  return state.players.filter((o) => o !== me && !o.bankrupt && wrongs(o)).sort((a, b) => wrongs(b) - wrongs(a) || standing(b) - standing(a))[0];
+}
+
+// The tier's own sabotage rules, if it has them (Cutthroat), and what getting caught can be expected to cost.
+const roughRules = (state) => state.economy.difficulty_tiers?.[state.difficulty]?.sabotage ?? null;
+const riskOfSabotage = (state, victim) => {
+  if (!roughRules(state)) return 1; // ordinary tiers: a small flat risk
+  const eco = state.economy, caught = (eco.cards.sabotage_caught + (hasModifier(victim, "private_security") ? eco.security.catch_bonus : 0)) / 6;
+  return caught * (0.6 * (roughRules(state)?.damages ?? eco.cards.sabotage_damages) + eco.civil.legal_fee);
+};
+
 // How much a W in each rival's pocket hurts us. 1 = as much as losing a W ourselves; below 0 = we're glad of it.
 function regardFor(state, me, P) {
   const rivals = state.players.filter((x) => x !== me && !x.bankrupt);
@@ -90,7 +105,10 @@ function regardFor(state, me, P) {
     const top = [...rivals].sort((a, b) => standing(b) - standing(a))[0];
     if (top) w.set(top.id, standing(top) > standing(me) ? 1.2 : 0.4);
   }
-  if (P.regard === "grudge") { const wrongs = grudgesOf(state, me); for (const r of rivals) w.set(r.id, wrongs(r) ? Math.min(1.5, 0.75 * wrongs(r)) : -0.1); }
+  if (P.regard === "grudge" && P.spite && roughRules(state)) { // one nemesis; the rest are merely on notice
+    const foe = nemesisOf(state, me), wrongs = grudgesOf(state, me);
+    for (const r of rivals) w.set(r.id, r === foe ? Math.min(2, 0.75 * wrongs(r)) : wrongs(r) ? 0.3 : -0.1);
+  } else if (P.regard === "grudge") { const wrongs = grudgesOf(state, me); for (const r of rivals) w.set(r.id, wrongs(r) ? Math.min(1.5, 0.75 * wrongs(r)) : -0.1); }
   if (P.regard === "threat" && rivals.length) {
     // The chance each rival is the one we end up having to beat.
     const top = Math.max(...rivals.map(standing));
@@ -175,13 +193,14 @@ export function plannerResolve(game, opts = {}, P = DEFAULTS) {
     if (!them || them.bankrupt || humanIds.has(them.id) && !opts.allowSueHumans || p.cash <= 3 || P.suits === "never") continue;
     const v = Math.min(c.value, Math.max(0, them.cash));
     if (0.5 * v - 1 + regard(them.id) * (0.5 * v + 1) <= 0) continue;
-    game.sueDamages(c.jobId);
+    // Caught a saboteur, and there is real money in it: bring the lawyer.
+    game.sueDamages(c.jobId, { slick: !!c.sabotage && c.value >= 8 && p.hand.some((x) => x.type === "slick_lawyer") });
     if (humanIds.has(them.id)) return;
     const lawyer = them.hand.some((x) => x.type === "slick_lawyer");
     game.respondToThreat({ contest: c.value > 2 && them.cash > 1, ownLawyer: lawyer });
   }
   while (state.pendingPoach.length) game.resolvePoach(state.pendingPoach[0].workerId, { counter: left <= 3 || p.cash < 5 ? 0 : 2 });
-  while (state.pendingMayor.length) game.resolveMayor({ buy: P.wantsFavors ? p.cash >= 25 && left >= 5 : p.cash >= 60 && left >= 10 });
+  while (state.pendingMayor.length) game.resolveMayor({ buy: P.spite && roughRules(state) && left >= 3 && nemesisOf(state, p) ? p.cash >= 25 : P.wantsFavors ? p.cash >= 25 && left >= 5 : p.cash >= 60 && left >= 10 });
   for (const r of state.pendingReferral.filter((x) => x.contractor_id === p.id)) {
     const busy = p.jobs.filter((j) => OPEN.has(j.state)).length;
     game.resolveReferral(r.id, { accept: p.tradesmen.length > busy && left > 2 && r.job.value - r.fee - regard(r.referrer_id) * r.fee > 0 });
@@ -267,7 +286,7 @@ export function plannerActions(game, opts = {}, tuning = DEFAULTS) {
   };
   wantTool(); wantHire(); wantTool(); wantRoom();
   if (p.bbbThisTurn && left >= P.serviceLeft) {
-    for (const [kind, ok] of [["marketing", crew() >= 1], ["training", crew() >= 2]]) {
+    for (const [kind, ok] of [["private_security", P.spite && !!roughRules(state) && !!nemesisOf(state, p)], ["marketing", crew() >= 1], ["training", crew() >= 2]]) {
       if (ok && !hasModifier(p, kind) && canSpend(2)) act(() => game.buyService(kind));
     }
   }
@@ -335,7 +354,8 @@ export function plannerActions(game, opts = {}, tuning = DEFAULTS) {
   // --- 4. Cards -------------------------------------------------------------------------------
   const burnOf = (j) => j.assigned_tradesmen.reduce((s, id) => s + workerProductivity(eco, p, id), 0);
   const running = () => p.jobs.filter((j) => isOpen(j) && j.assigned_tradesmen.length);
-  while (holds(p, "rush")) {
+  const spare = P.spite && roughRules(state) && left > 3 ? 1 : 0; // keep one Rush back to stop a saboteur
+  while (p.hand.filter((c) => c.type === "rush").length > spare) {
     const gain = (j) => {
       const b = burnOf(j), now = outlook(j, b), rushed = outlook({ ...j, work_done: j.work_done + eco.cards.rush_work }, b);
       return worth(j) * (rushed.odds - now.odds) + (now.rounds - rushed.rounds) * j.assigned_tradesmen.length * 2;
@@ -391,10 +411,18 @@ export function plannerActions(game, opts = {}, tuning = DEFAULTS) {
         for (const j of o.jobs) {
           if (!isOpen(j) || j.project_id || j.readying) continue;
           const kill = deliveryOdds(state, o, j) - deliveryOdds(state, o, { ...j, deadline_turn: j.deadline_turn - eco.cards.sabotage_delay });
-          const gain = -tally(stakes(state, o, j), p, regard) * kill * 0.85 - 1;
+          const gain = -tally(stakes(state, o, j), p, regard) * kill * 0.85 - riskOfSabotage(state, o);
           if (gain > (left > 4 ? 5 : 0.5) && (!pick || gain > pick.gain)) pick = { o, j, gain };
         }
       }
+    }
+    const foe = P.spite && roughRules(state) ? nemesisOf(state, p) : null;
+    if (foe) { // getting even: save the Favor for our nemesis and use it where it hurts THEM most, never mind our own books
+      if (left > 2) pick = null;
+      const hurt = foe.jobs.filter((j) => isOpen(j) && !j.project_id && !j.readying).map((j) => ({ o: foe, j,
+        gain: (stakes(state, foe, j)[foe.id] ?? 0) * (deliveryOdds(state, foe, j) - deliveryOdds(state, foe, { ...j, deadline_turn: j.deadline_turn - eco.cards.sabotage_delay })) }))
+        .sort((x, y) => y.gain - x.gain)[0];
+      if (hurt && hurt.gain > (left > 4 ? 2 : 0)) pick = hurt;
     }
     if (pick && act(() => game.favorSabotage(pick.j.id)) && (!humanIds.has(pick.o.id) || !allowSueHumans)) settle();
   }
@@ -402,7 +430,7 @@ export function plannerActions(game, opts = {}, tuning = DEFAULTS) {
     if (o === p || o.bankrupt || (humanIds.has(o.id) && !allowSueHumans) || state.pendingThreat) continue;
     const debt = o.payables.find((a) => a.creditor_id === p.id && !a.is_npc && !a.pending && a.sue_window_remaining > 0 && state.turn >= a.due_turn && (a.turns_dodged ?? 0) >= 1);
     const take = debt ? Math.min(debt.amount, o.cash) : 0;
-    const pays = P.suits === "always" || (P.suits === "math" ? 0.67 * (take + 3) - 1 + regard(o.id) * (0.67 * (take + 3) + 1) > 0 : P.suits === "wronged" && (debt?.turns_dodged ?? 0) >= 2);
+    const pays = P.suits === "always" || (P.suits === "math" ? 0.67 * (take + 3) - 1 + regard(o.id) * (0.67 * (take + 3) + 1) > 0 : P.suits === "wronged" && ((debt?.turns_dodged ?? 0) >= 2 || (P.spite && roughRules(state) && regard(o.id) > 0.5)));
     if (debt && o.cash > 2 && pays && act(() => game.sue(o.id, debt.id))) { if (!humanIds.has(o.id) || !allowSueHumans) settle(); break; }
   }
 

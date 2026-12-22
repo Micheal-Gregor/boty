@@ -307,6 +307,7 @@ const ALERTS = [
   [/✗ "(.+?)" COLLAPSED past/, "✗ Project collapsed", (m) => `${m[1]} blew its deadline — the balance is forfeit.`],
   [/🏛️ civic project "(.+?)" delivered/, "🏛️ Civic job delivered", (m) => `${m[1]} was delivered — favours earned.`],
   [/🌐 Town labor union grips/, "🪙 Union drive", () => `The trades unionised — every firing is far riskier now (+2 to their odds). A Favor busts it.`, "union_drive"],
+  [/— but (.+?) is CAUGHT red-handed; (.+?) may sue for (.+? W)/, "🔦 Caught red-handed!", (m) => `${m[1]} was caught sabotaging ${m[2]}. ${m[2]} can take them to court for ${m[3]}.`, "private_security"],
   [/⚖️ (.+?) fired .+? SUED AND WON/, "⚖️ Wrongful termination", (m) => `${m[1]} fired a worker who sued and won — a costly payout on the books.`],
   [/^⚖️ (.+?(?:WINS|WALKS).+)$/, "⚖️ Court verdict", (m) => m[1], "courthouse_day"], // a sue/damages suit is decided — surface the outcome, under the courthouse
   [/🌐 (.+?) grips Maple Hollow/, "🌐 Town penalty", (m) => `${m[1]} — a town-wide levy now hits every shop in Maple Hollow.`,
@@ -1289,11 +1290,11 @@ function viewThreat(t) {
   if (t.type === "sabotage") {
     const owner = player(t.ownerId);
     const job = owner.jobs.find((j) => j.id === t.jobId);
-    return { type: "sabotage", targetName: owner.name, jobName: job?.name ?? t.jobId, canCounter: handHas(owner, "rush") };
+    return { type: "sabotage", rushCanCatch: !!economy.difficulty_tiers?.[game.state.difficulty]?.sabotage?.rush_can_catch, targetName: owner.name, jobName: job?.name ?? t.jobId, canCounter: handHas(owner, "rush") };
   }
   if (t.type === "damages") {
     const contractor = player(t.contractorId);
-    return { type: "damages", targetName: contractor.name, jobName: t.jobName, amount: t.value, canLawyer: handHas(contractor, "slick_lawyer") };
+    return { type: "damages", sabotage: !!t.sabotage, targetName: contractor.name, jobName: t.jobName, amount: t.value, canLawyer: handHas(contractor, "slick_lawyer") };
   }
   const debtor = player(t.debtorId);
   const ap = debtor.payables.find((a) => a.id === t.payableId);

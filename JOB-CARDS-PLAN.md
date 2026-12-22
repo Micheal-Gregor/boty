@@ -34,6 +34,8 @@ Current tier values (provisional, in `economy.json`):
 
 **Cutthroat also changes the deck** (`deck_swap` in `economy.json`): every windfall comes out, and one more of each GC contract plus four Networking lunches go in. More shared work means more to default on, and more Favors, Rush and lawyers to punish it with. Simulated at 4–6 players this gives about half again as many lawsuits and sabotages as Cutthroat had before.
 
+**Sabotage has teeth in Cutthroat** (`sabotage` in the tier): a Rush that stops it can still catch the culprit (2 in 6, or 3 in 6 with Private security), and damages are 10 W instead of 4. Grudge Holder buys security, keeps a Rush back, takes culprits to court, and gets even with whoever wronged it most, whatever that costs it.
+
 > The cutthroat irony still holds: the cheapskate Hettrick won't pay (net-90) yet his bad word bites almost every time you put him off, draining your job pile, while Dot's good word almost never lands to refill it.
 
 > **Note vs. the old plan:** the original v3 imagined per-tier *starting deck mixes* and a long table of percentage triggers. What actually shipped is simpler: **one fixed Fortune composition** (see Part B0), tuned by the **d6 word-of-mouth thresholds** above plus the cash/shock multipliers. The "% chance per mini-game" table from v3 is **not built** — the only probabilistic deck triggers today are Dot/Hettrick/Lundgren word-of-mouth.

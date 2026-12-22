@@ -765,10 +765,10 @@ export class Game {
     this.state.pendingThreat = {
       type: "damages", jobId, hirerId: hirer.id, contractorId: claim.contractorId,
       value: claim.value, jobName: claim.jobName, recipientId: claim.recipientId ?? null,
-      accuserLawyers: hirerLawyers, counterableBy: ["slick_lawyer"],
+      accuserLawyers: hirerLawyers, counterableBy: ["slick_lawyer"], sabotage: !!claim.sabotage,
     };
     const contractor = this.#playerById(claim.contractorId);
-    const msg = `⚖️ ${hirer.name} sues ${contractor.name} for botching ${claim.jobName} — ${w(claim.value)} in damages${hirerLawyers ? ", slick lawyer in tow" : ""}. ${contractor.name} may defend.`;
+    const msg = `⚖️ ${hirer.name} sues ${contractor.name} for ${claim.sabotage ? "sabotaging" : "botching"} ${claim.jobName} — ${w(claim.value)} in damages${hirerLawyers ? ", slick lawyer in tow" : ""}. ${contractor.name} may defend.`;
     this.state.log.push(msg);
     return { threat: this.state.pendingThreat, message: msg };
   }
@@ -835,7 +835,7 @@ export class Game {
     if (counter) {
       if (!cards.hasCardType(owner, "rush")) throw new GameError(`${owner.name} has no Rush to counter with`);
       cards.takeFromHand(owner, cards.findHandCard(owner, "rush").index);
-      return `🛡️ ${owner.name} smells it coming and rushes the crew — the dirty trick on ${job?.name ?? t.jobId} comes to nothing.`;
+      return `🛡️ ${owner.name} smells it coming and rushes the crew — the dirty trick on ${job?.name ?? t.jobId} comes to nothing${this.#tierSabotage().rush_can_catch ? this.#sabotageCaught(t, job ?? { id: t.jobId, name: t.jobId }) || "." : "."}`;
     }
     if (!job) return `The scheme fizzles — ${t.jobId} is already gone.`;
     // In the Reckoning there's no work phase left, so Sabotage simply kills the job: the rival
@@ -850,6 +850,9 @@ export class Game {
 
   /** G: a landed sabotage rolls a CAUGHT die. Caught (d6 ≤ threshold) → the victim may sue the
    *  saboteur for damages (recovered, capped). Private security will later raise the catch odds. */
+  /** Tier overrides for sabotage. Cutthroat: a Rush that stops it can still catch them, and damages sting. */
+  #tierSabotage() { return this.state.economy.difficulty_tiers?.[this.state.difficulty]?.sabotage ?? {}; }
+
   #sabotageCaught(t, job) {
     const c = this.state.economy.cards;
     const victim = this.#playerById(t.ownerId);
@@ -858,8 +861,8 @@ export class Game {
     if (this.state.die() > (c.sabotage_caught ?? 2) + secBonus) return ""; // got away clean
     const attacker = this.#playerById(t.attackerId);
     if (!victim || !attacker || victim.bankrupt || attacker.bankrupt) return "";
-    const value = c.sabotage_damages ?? 4;
-    this.state.pendingDamages.push({ hirerId: victim.id, contractorId: attacker.id, jobId: `sab_${job.id}_${++this.state.damagesSeq}`, jobName: job.name, value, recipientId: victim.id });
+    const value = this.#tierSabotage().damages ?? c.sabotage_damages ?? 4;
+    this.state.pendingDamages.push({ hirerId: victim.id, contractorId: attacker.id, jobId: `sab_${job.id}_${++this.state.damagesSeq}`, jobName: job.name, value, recipientId: victim.id, sabotage: true });
     return ` — but ${attacker.name} is CAUGHT red-handed; ${victim.name} may sue for ${w(value)} damages`;
   }
 
