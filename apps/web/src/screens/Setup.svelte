@@ -16,7 +16,7 @@
   const tiers = [
     { id: "steady", label: "Steady", blurb: "Dot's good word flows freely, bad word rarely bites, and you start with a little extra runway. A forgiving year." },
     { id: "standard", label: "Standard", blurb: "An even-handed Maple Hollow — word of mouth cuts both ways. The intended balance." },
-    { id: "cutthroat", label: "Cutthroat", blurb: "Dot's word dries up, Hettrick & Lundgren never forget a slight, and you open lean. Only the sharp survive." },
+    { id: "cutthroat", label: "Cutthroat", blurb: "No lucky breaks, more shared contracts, and more Favors to call in. You open lean, and rivals sue and sabotage more. Only the sharp survive." },
   ];
   let difficulty = $state("standard");
 

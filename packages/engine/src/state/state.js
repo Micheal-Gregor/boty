@@ -211,6 +211,18 @@ export function createGame(economy, playerSeeds, options = {}) {
   const built = options.scriptedDeck
     ? { deck: options.scriptedDeck, reserve: [], spine: [] }
     : buildGameDeck(fortuneCards, undefined, economy.deck_size ?? 60, makeRng(seed === undefined ? undefined : seed + 100));
+  // A tier may trade cards in every opening deck: take out whole types, put in named cards. Cutthroat swaps
+  // lucky breaks for shared contracts and Favors: more obligations to break, and more ways to punish it.
+  const swap = options.scriptedDeck ? null : economy.difficulty_tiers?.[options.difficulty ?? economy.difficulty ?? "standard"]?.deck_swap;
+  if (swap) {
+    const out = (c) => (swap.out ?? []).includes(c.type);
+    built.deck = built.deck.filter((c) => !out(c));
+    built.reserve = built.reserve.filter((c) => !out(c));
+    for (const [id, n] of Object.entries(swap.in ?? {})) {
+      const c = fortuneCards.find((x) => x.id === id);
+      if (c) for (let i = 0; i < n; i++) built.deck.push({ ...c });
+    }
+  }
   const refill = (!options.scriptedDeck && built.reserve.length) ? [...built.reserve, ...built.spine] : null;
   players.forEach((p, i) => {
     p.deck = new Deck(built.deck, makeRng(seed === undefined ? undefined : seed + i), refill, !!options.scriptedDeck);

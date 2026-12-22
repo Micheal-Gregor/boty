@@ -32,6 +32,8 @@ Current tier values (provisional, in `economy.json`):
 | **cash_mod** (starting runway) | +26 | 0 | −12 |
 | **shock_mult** (loss severity) | 0.2 | 1.0 | 1.2 |
 
+**Cutthroat also changes the deck** (`deck_swap` in `economy.json`): every windfall comes out, and one more of each GC contract plus four Networking lunches go in. More shared work means more to default on, and more Favors, Rush and lawyers to punish it with. Simulated at 4–6 players this gives about half again as many lawsuits and sabotages as Cutthroat had before.
+
 > The cutthroat irony still holds: the cheapskate Hettrick won't pay (net-90) yet his bad word bites almost every time you put him off, draining your job pile, while Dot's good word almost never lands to refill it.
 
 > **Note vs. the old plan:** the original v3 imagined per-tier *starting deck mixes* and a long table of percentage triggers. What actually shipped is simpler: **one fixed Fortune composition** (see Part B0), tuned by the **d6 word-of-mouth thresholds** above plus the cash/shock multipliers. The "% chance per mini-game" table from v3 is **not built** — the only probabilistic deck triggers today are Dot/Hettrick/Lundgren word-of-mouth.
