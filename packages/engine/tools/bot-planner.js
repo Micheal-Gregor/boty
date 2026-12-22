@@ -37,14 +37,15 @@ export const DEFAULTS = {
 const OPEN = new Set(["Queued", "OnHold", "Active"]);
 const isOpen = (j) => OPEN.has(j.state);
 
-// Eight ways to run a shop. All share the same competence at running a shop; what differs is pace, nerve, and how each
+// Nine ways to run a shop. All plan their crew and jobs the same way; what differs is pace, nerve, and how each
 // one treats the other shops.
-// `stars` (1-5) is measured, not chosen: wins against an even share at mixed tables of 2-6, all eleven opponents.
-// 5 = 1.8x, 4 = 1.3-1.5x, 3 = 1.1-1.2x, 2 = 0.8x, 1 = 0.1x (the original bots). Re-measure after a balance change.
+// `stars` (1-5) is measured, not chosen: wins against an even share at mixed tables of 2-6, all twelve opponents.
+// 5 = 1.8x, 4 = 1.4-1.6x, 3 = 0.8-1.3x, 2 = 0.3x, 1 = 0.1x (the original bots). Re-measure after a balance change.
 export const STYLES = {
+  journeyman: { label: "Journeyman", stars: 2, blurb: "Honest work in a small shop. Never sues, never schemes, and thinks hard before spending.", seesContracts: false, suits: "never", sabotage: false, rescues: false, routing: "locals", paysLocals: true, dodgePlayerFrom: 999, dodgeNpcFrom: 999, reserve: 12, reserveBig: 14, warehouseLeft: 99, improveLeft: 99, serviceLeft: 99 },
   shopkeeper: { label: "Shopkeeper", stars: 4, blurb: "Minds its own shop and sues late payers. Treats group work like any other job.", seesContracts: false, suits: "always", sabotageBlind: true },
   empire: { label: "Empire Builder", stars: 3, blurb: "Borrows early, grows fast, ignores the neighbours.", loanLeft: 18, reserve: 1, reserveBig: 1, warehouseLeft: 9, shopLeft: 7, hireLeft: 4, sabotage: false },
-  steady: { label: "Steady Hand", stars: 2, blurb: "Keeps a cushion, never over-builds, honours its contracts.", reserve: 3, reserveBig: 4, warehouseLeft: 99, paysLocals: true, sabotage: false },
+  steady: { label: "Steady Hand", stars: 3, blurb: "Keeps a cushion, never over-builds, honours its contracts.", reserve: 3, reserveBig: 4, warehouseLeft: 99, paysLocals: true, sabotage: false },
   neighbour: { label: "Good Neighbour", stars: 4, blurb: "Gives work to locals, pays on time, rescues partners, only sues when wronged.", regard: "friend", routing: "locals", paysLocals: true, suits: "wronged", sabotage: false },
   grudge: { label: "Grudge Holder", stars: 4, blurb: "A good neighbour until you cross it. Then it comes for you.", regard: "grudge", routing: "locals", paysLocals: true, suits: "wronged" },
   shark: { label: "Shark", stars: 4, blurb: "Everyone's loss is its gain: stalls, sues and sabotages the lot.", regard: "all", routing: "bank", suits: "always", wantsFavors: true },
