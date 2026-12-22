@@ -32,6 +32,10 @@ Current tier values (provisional, in `economy.json`):
 | **cash_mod** (starting runway) | +26 | 0 | −12 |
 | **shock_mult** (loss severity) | 0.2 | 1.0 | 1.2 |
 
+**Cutthroat also changes the deck** (`deck_swap` in `economy.json`): every windfall comes out, and one more of each GC contract plus four Networking lunches go in. More shared work means more to default on, and more Favors, Rush and lawyers to punish it with. Simulated at 4–6 players this gives about half again as many lawsuits and sabotages as Cutthroat had before.
+
+**Sabotage has teeth in Cutthroat** (`sabotage` in the tier): a Rush that stops it can still catch the culprit (2 in 6, or 3 in 6 with Private security), and damages are 10 W instead of 4. Grudge Holder buys security, keeps a Rush back, takes culprits to court, and gets even with whoever wronged it most, whatever that costs it.
+
 > The cutthroat irony still holds: the cheapskate Hettrick won't pay (net-90) yet his bad word bites almost every time you put him off, draining your job pile, while Dot's good word almost never lands to refill it.
 
 > **Note vs. the old plan:** the original v3 imagined per-tier *starting deck mixes* and a long table of percentage triggers. What actually shipped is simpler: **one fixed Fortune composition** (see Part B0), tuned by the **d6 word-of-mouth thresholds** above plus the cash/shock multipliers. The "% chance per mini-game" table from v3 is **not built** — the only probabilistic deck triggers today are Dot/Hettrick/Lundgren word-of-mouth.
@@ -130,8 +134,8 @@ A `job` card flagged `subcontract` with a `sub_trade` you don't run: `resolveCar
 ## B4 · GC routed contracts — the general-contractor squeeze (`routed.js`)
 A **`routed` card** is a **3-trade client contract** the drawer takes on as GC. Six are in the deck (`rt_townhall`, `rt_depot`, `rt_school`, `rt_library`, `rt_firehouse`, `rt_community`), each naming three `required_trades`, `sub_value` 6, `markup` 2, deadline 5.
 
-- For each required trade: if **you run it**, you take that portion yourself (a `routed_id` job in your queue, no client invoice of its own); if a **local sub** runs it, you route it as an owed sub-job (you hold the AP, net-30 from delivery); if **no local trade**, the **bank covers it** (you get the `sub_value` but **no markup** on that portion).
-- A **human GC with a real choice** (≥1 local sub available) defers to a **routing modal** (`state.pendingRouting`); an **AI GC** resolves inline and deterministically — it routes the **front-runner** (richest rival) to the bank to deny them the work, and shares with everyone else.
+- For each required trade: if **you run it**, you take that portion yourself (a `routed_id` job in your queue, no client invoice of its own); if a **local sub** runs it, you route it as an owed sub-job (you hold the AP, net-30 from delivery); if **no local trade**, the **bank covers it** (you get the `sub_value` but **no markup** on that portion). If a local **was** available and you **chose** the bank instead, the client pays the bank direct: you bill **nothing** for that portion.
+- A **human GC with a real choice** (≥1 local sub available) defers to a **routing modal** (`state.pendingRouting`); an **AI GC** resolves inline and deterministically — it routes the **front-runner** (richest rival) to the bank to deny them the work, and shares with everyone else. The **planning styles** (`tools/bot-planner.js`, seats in `state.plannerIds`) defer like a human and weigh each choice themselves.
 - The contract bills the client **ONE net-90 invoice** (`buildRouted` → `client_value`, the summed `sub_value + markup` per player/self portion) — but **only when every portion lands** (`maybeCompleteRouted`).
 - **Miss one portion → the whole contract collapses** (`onRoutedPortionBotch`): no client AR, the delivered subs are still owed, and the GC may sue the no-show for the lost commission. The `commission` field tracks the markup the GC stands to earn.
 

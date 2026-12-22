@@ -5,7 +5,7 @@
 import { writable, get } from "svelte/store";
 import { Game, profitAndLoss, balanceSheet, recurringExpenses, seasonFor, workerProductivity, findEquipment, classifyTermination, unionActive, recordable, replay, resetIds, whyNotReady } from "@boty/engine";
 import { settings } from "./settings.js";
-import { botActions } from "@boty/engine/bots";
+import { botActions, botResolve, isPlanner } from "@boty/engine/bots";
 import { loadContent } from "./content.js";
 import { unlockAudio, playSfx, playSting, playMusic } from "./sound.js";
 import { checkInvariants, noteRoundSurfaced } from "./invariants.js";
@@ -13,7 +13,7 @@ import { recordResult, myProfile, licensed } from "./social.js";
 import { dealTownlife, townlifeForRound } from "./townlife.js";
 import { setMoneyRate } from "./money.js";
 import { npcIntroFor } from "./townsfolk.js";
-import { crewIdentity } from "./crew.js";
+import { crewIdentity, newCrew } from "./crew.js";
 import { session as authSession, user as authUser } from "./auth.js";
 import { supabaseReady } from "./supabase.js";
 import { onlineGame, onlineSeats, writeGameState, replaceSeats, fetchGameRow, leaveGame, heartbeatSeat, fetchSeats, claimHost, claimSession } from "./games.js";
@@ -307,6 +307,7 @@ const ALERTS = [
   [/✗ "(.+?)" COLLAPSED past/, "✗ Project collapsed", (m) => `${m[1]} blew its deadline — the balance is forfeit.`],
   [/🏛️ civic project "(.+?)" delivered/, "🏛️ Civic job delivered", (m) => `${m[1]} was delivered — favours earned.`],
   [/🌐 Town labor union grips/, "🪙 Union drive", () => `The trades unionised — every firing is far riskier now (+2 to their odds). A Favor busts it.`, "union_drive"],
+  [/— but (.+?) is CAUGHT red-handed; (.+?) may sue for (.+? W)/, "🔦 Caught red-handed!", (m) => `${m[1]} was caught sabotaging ${m[2]}. ${m[2]} can take them to court for ${m[3]}.`, "private_security"],
   [/⚖️ (.+?) fired .+? SUED AND WON/, "⚖️ Wrongful termination", (m) => `${m[1]} fired a worker who sued and won — a costly payout on the books.`],
   [/^⚖️ (.+?(?:WINS|WALKS).+)$/, "⚖️ Court verdict", (m) => m[1], "courthouse_day"], // a sue/damages suit is decided — surface the outcome, under the courthouse
   [/🌐 (.+?) grips Maple Hollow/, "🌐 Town penalty", (m) => `${m[1]} — a town-wide levy now hits every shop in Maple Hollow.`,
@@ -682,6 +683,7 @@ function buildOnlineGame(row) {
   resetIds(); // deterministic entity ids across every client
   realGame = new Game(economy, onlineCfg.seats.map((s) => ({ name: s.name, service: s.trade })), { ...decks, difficulty: row.difficulty, seed: onlineCfg.seed, rotateFirst: true });
   realGame.state.flavor = flavor;
+  { const st = realGame.state; newCrew(onlineCfg.seed, () => st.crewIds); } // same seed + same moves → every client deals the same crew
   pending = [];
   game = recordable(realGame, pending);
   ai = {};
@@ -1089,19 +1091,22 @@ const handHas = (p, type) => p.hand.some((c) => c.type === type);
 export function newGame(seats, difficulty = "standard") {
   online = false; tutorialMode = false; // a local/hotseat game — not the online transport, not the tutorial
   unlockAudio(); // the Start click is our user gesture — lets the browser make sound
+  const seed = (Math.random() * 2 ** 32) >>> 0;
   game = new Game(economy, seats.map((s) => ({ name: s.name, service: s.service })), {
     ...decks,
     difficulty,
-    seed: (Math.random() * 2 ** 32) >>> 0,
+    seed,
     rotateFirst: true, // roll for first player + rotate the lead-off each round
   });
   game.state.flavor = flavor;
+  { const st = game.state; newCrew(seed, () => st.crewIds); }
   ai = {};
   declinedDamages.clear();
   dealTownlife(); // secretly deal this game's 6-of-12-per-season story of Maple Hollow
   lastScanned = 0; lastRoundShown = 0; firstRollShown = false; reckIntroShown = false;
   game.state.players.forEach((p, i) => { ai[p.id] = seats[i].strategy ?? null; });
   game.state.humanIds = game.state.players.filter((p) => !ai[p.id]).map((p) => p.id); // human seats DEFER contract routing to a modal
+  game.state.plannerIds = game.state.players.filter((p) => isPlanner(ai[p.id])).map((p) => p.id); // planning opponents choose who gets their contract work
   const ctx = game.start();
   push({ screen: "board", ctx, economy, error: null, aiActing: null, threat: null, picking: null, reckoning: null, final: null, court: null }); // reset the display economy (a prior tutorial may have set the 6-round one)
   const fr = buildFirstRoll(); if (fr) enqueuePopup(fr); // the opening "who goes first" dice
@@ -1131,6 +1136,7 @@ export function startTutorial() {
   resetIds();
   game = new Game(tutEconomy, [{ name: "You", service: "mechanic" }], { ...decks, difficulty: "steady", seed: (Math.random() * 2 ** 32) >>> 0, rotateFirst: true, scriptedDeck });
   game.state.flavor = flavor;
+  { const st = game.state; newCrew((Math.random() * 2 ** 32) >>> 0, () => st.crewIds); }
   ai = {}; declinedDamages.clear(); dealTownlife();
   lastScanned = 0; lastRoundShown = 0; firstRollShown = false; reckIntroShown = false;
   game.state.humanIds = game.state.players.map((p) => p.id);
@@ -1288,11 +1294,11 @@ function viewThreat(t) {
   if (t.type === "sabotage") {
     const owner = player(t.ownerId);
     const job = owner.jobs.find((j) => j.id === t.jobId);
-    return { type: "sabotage", targetName: owner.name, jobName: job?.name ?? t.jobId, canCounter: handHas(owner, "rush") };
+    return { type: "sabotage", rushCanCatch: !!economy.difficulty_tiers?.[game.state.difficulty]?.sabotage?.rush_can_catch, targetName: owner.name, jobName: job?.name ?? t.jobId, canCounter: handHas(owner, "rush") };
   }
   if (t.type === "damages") {
     const contractor = player(t.contractorId);
-    return { type: "damages", targetName: contractor.name, jobName: t.jobName, amount: t.value, canLawyer: handHas(contractor, "slick_lawyer") };
+    return { type: "damages", sabotage: !!t.sabotage, targetName: contractor.name, jobName: t.jobName, amount: t.value, canLawyer: handHas(contractor, "slick_lawyer") };
   }
   const debtor = player(t.debtorId);
   const ap = debtor.payables.find((a) => a.id === t.payableId);
@@ -1478,26 +1484,28 @@ async function advanceUntilHuman(initialCtx) {
     }
 
     const before = game.state.log.length;
-    if (game.settleCases.length) game.autoResolveSettle();
-    if (game.estateCases.length) game.autoResolveEstate(); // a bot takes the bank's 50% on any estate claim
-    if (game.courtCases.length) game.autoResolveCourt();
-    if (game.damagesCases.length) game.autoResolveDamages();
-    if (game.poachCases.length) game.autoResolvePoach();
-    if (game.mayorCases.length) game.autoResolveMayor();
-    if (game.referralCases.length) game.autoResolveReferral(online ? undefined : (cid) => !!ai[cid]); // online: no callback (must serialize for replay) → auto-resolves all; local: only AI shops
     const humanIds = new Set(game.state.players.filter((x) => !ai[x.id]).map((x) => x.id));
-    try { botActions(game, ai[p.id], { humanIds, allowSueHumans: !online }); } catch { /* best effort */ }
+    const botOpts = {
+      humanIds, allowSueHumans: !online,
+      // online: no callback (must serialize for replay) → auto-resolves all; local: plain AI shops, plus this seat.
+      // A planning style answers its own referrals on its own turn.
+      answersFor: online ? undefined : (cid) => cid === p.id || (!!ai[cid] && !isPlanner(ai[cid])),
+    };
     // A bot may have sued a human (local only) — that opens a response window the human must answer
     // before play continues. Surface the defense modal and PAUSE the loop until they respond.
-    if (!online && game.state.pendingThreat) {
-      const t = game.state.pendingThreat;
+    const humanAnswers = async () => {
+      const t = online ? null : game.state.pendingThreat;
+      if (!t) return false;
       const tid = t.type === "sabotage" ? t.ownerId : t.type === "damages" ? t.contractorId : t.debtorId;
-      if (!ai[tid]) {
-        playSfx("gavel", 0.5);
-        push({ threat: viewThreat(t) });
-        await new Promise((res) => { threatResolver = res; });
-      }
-    }
+      if (ai[tid]) return false;
+      playSfx("gavel", 0.5);
+      push({ threat: viewThreat(t) });
+      await new Promise((res) => { threatResolver = res; });
+      return true;
+    };
+    do { botResolve(game, ai[p.id], botOpts); } while (await humanAnswers()); // each pass settles at least one claim
+    try { botActions(game, ai[p.id], botOpts); } catch { /* best effort */ }
+    await humanAnswers();
     const lines = game.state.log.slice(before).slice(-5); // this rival's moves this turn
 
     const ctx = game.endTurn();

@@ -6,6 +6,7 @@ import { Game } from "../src/engine/game.js";
 import { resetIds, createTradesman } from "../src/state/state.js";
 import { applyCrewEvent, returnCrew } from "../src/engine/crew.js";
 import { isSidelined } from "../src/engine/jobs.js";
+import { resolveCard } from "../src/engine/fortune.js";
 
 let passed = 0;
 const ok = (label) => { passed++; console.log(`  ✓ ${label}`); };
@@ -62,6 +63,24 @@ const economy = await loadEconomy();
   g.resolvePoach(g.state.pendingPoach[0].workerId, { counter: 0 }); // let them go
   assert.equal(ana.tradesmen.length, n - 1, "lost a worker when let go");
   ok("poached: counter (+roll) to retain, or let them walk");
+}
+
+// The joining order the UI deals names and faces by: starters first, then each hire; leaving doesn't rewrite it.
+{
+  resetIds();
+  const g = new Game(economy, [{ name: "Ana", service: "mechanic" }, { name: "Boe", service: "plumber" }], { seed: 1 });
+  g.start();
+  const [ana, boe] = g.state.players;
+  const starters = [...ana.tradesmen, ...boe.tradesmen].map((t) => t.id);
+  assert.deepEqual(g.state.crewIds, starters, "starting crew, in seat order");
+  g.currentPlayer.cash = 50;
+  g.hire();
+  const hired = g.currentPlayer.tradesmen.at(-1).id;
+  assert.deepEqual(g.state.crewIds, [...starters, hired], "a hire joins the end");
+  resolveCard(g.state, g.currentPlayer, { type: "retirement", id: "x", name: "Retirement" });
+  assert.equal(g.state.crewIds.length, starters.length + 2, "a retiree's replacement joins too");
+  assert.equal(new Set(g.state.crewIds).size, g.state.crewIds.length, "nobody is listed twice");
+  ok("every worker is listed once, in joining order");
 }
 
 console.log(`\nAll crew checks passed (${passed}).`);

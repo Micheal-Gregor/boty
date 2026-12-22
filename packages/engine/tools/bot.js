@@ -16,6 +16,29 @@
 // incentives (Dial 3) — something the blended bot can't reveal.
 
 import { findEquipment, findBuilding } from "../src/engine/economy.js";
+import { plannerActions, plannerResolve, styleOf, STYLES } from "./bot-planner.js";
+
+export { STYLES };
+export const isPlanner = (strategy) => Object.hasOwn(STYLES, strategy ?? "");
+
+/** Answer everything waiting on this AI seat before it acts: offers, court, suits, routing, referrals.
+ *  A planning style decides for itself. It may sue a human (opts.allowSueHumans), which leaves
+ *  state.pendingThreat open: let them answer, then call this again to finish. `opts.answersFor(id)`
+ *  says which seats' referrals a plain bot may auto-answer (default: all). */
+export function botResolve(game, strategy = "balanced", opts = {}) {
+  if (isPlanner(strategy)) {
+    try { plannerResolve(game, opts, styleOf(strategy)); } catch { /* fall through: nothing may be left hanging */ }
+    if (game.state.pendingThreat) return;
+  }
+  while (game.routingCases[0]?.actorId === game.currentPlayer.id) game.decideRouting({});
+  if (game.settleCases.length) game.autoResolveSettle();
+  if (game.estateCases.length) game.autoResolveEstate(); // a bot takes the bank's 50% on any estate claim
+  if (game.courtCases.length) game.autoResolveCourt();
+  if (!isPlanner(strategy) && game.damagesCases.length) game.autoResolveDamages(); // a planner that let one go meant to
+  if (game.poachCases.length) game.autoResolvePoach();
+  if (game.mayorCases.length) game.autoResolveMayor();
+  if (game.referralCases.length) game.autoResolveReferral(opts.answersFor);
+}
 
 const hasEquip = (p, defId) => defId == null || p.equipment.some((e) => e.defId === defId);
 
@@ -28,6 +51,7 @@ function overheadGuess(state, p) {
 const tryDo = (fn) => { try { fn(); return true; } catch { return false; } };
 
 export function botActions(game, strategy = "balanced", opts = {}) {
+  if (isPlanner(strategy)) return plannerActions(game, opts, styleOf(strategy)); // the planning opponents
   const state = game.state;
   const p = game.currentPlayer;
   const humanIds = opts.humanIds ?? new Set(); // seats a bot must not open a response window against

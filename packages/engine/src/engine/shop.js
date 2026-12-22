@@ -7,7 +7,7 @@
 
 import { GameError, findBuilding, findEquipment, w } from "./economy.js";
 import { createTradesman, createEquipment } from "../state/state.js";
-import { cashIn, cashOut, post, balances, ACCT } from "../state/ledger.js";
+import { cashIn, cashOut, post, balanceOf, ACCT } from "../state/ledger.js";
 
 /** A building's crew capacity, plus any capitalised shop improvements the player has made. */
 export function capacityOf(economy, player) {
@@ -64,6 +64,7 @@ export function hire(state, player) {
   assertSolvent(player, fee, "hire");
   cashOut(state, player, ACCT.COGS_LABOUR, fee, "Hire — sign-on fee");
   const t = createTradesman();
+  state.crewIds?.push(t.id);
   player.tradesmen.push(t);
   player.hiredThisTurn = true;
   autoAssignTools(player); // hand the new hire any idle tool
@@ -163,7 +164,7 @@ export function relocate(state, player, buildingId) {
     throw new GameError(`${target.name} caps at ${target.capacity}; ${player.name} has ${player.tradesmen.length} tradespeople — fire some first`);
   }
   // Leasehold improvements don't move with you — write off their book value as a loss.
-  const bookValue = balances(player)[ACCT.BUILDING] || 0;
+  const bookValue = balanceOf(player, ACCT.BUILDING);
   if (bookValue > 0.001) {
     post(state, player, "Leasehold improvements written off (relocated)", [
       { acct: ACCT.REPAIRS, amt: bookValue },

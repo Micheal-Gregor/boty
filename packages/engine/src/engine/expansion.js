@@ -12,7 +12,7 @@
 
 import { GameError, findBuilding, w } from "./economy.js";
 import { createJob } from "../state/state.js";
-import { post, cashOut, balances, ACCT } from "../state/ledger.js";
+import { post, cashOut, balanceOf, ACCT } from "../state/ledger.js";
 
 function specFor(economy, target) {
   const spec = economy.expansion?.[target];
@@ -135,7 +135,7 @@ export function tickExpansion(state, player) {
     lines.push(`🏗️ ${player.name}'s shop expansion is finished — +${pe.capacity} crew capacity`);
   } else {
     // Leasehold on the OLD building doesn't move with you — write off its book value as a loss.
-    const old = balances(player)[ACCT.BUILDING] || 0;
+    const old = balanceOf(player, ACCT.BUILDING);
     if (old > 0.001) {
       post(state, player, "Leasehold written off (relocated)", [{ acct: ACCT.REPAIRS, amt: old }, { acct: ACCT.BUILDING, amt: -old }]);
     }

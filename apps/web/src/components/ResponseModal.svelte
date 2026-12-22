@@ -16,10 +16,11 @@
           <button disabled={!t.canCounter} onclick={() => respond({ counter: true })}>🛡️ Counter with Rush</button>
           <button onclick={() => respond({ counter: false })}>Let it land</button>
         </div>
+        {#if t.rushCanCatch}<p class="muted">Either way, you might catch who did it. Private security improves the odds.</p>{/if}
         {#if !t.canCounter}<p class="muted">No Rush in your hand.</p>{/if}
       {:else if t.type === "damages"}
-        <h2>⚖️ {t.targetName}, you're sued for botching {t.jobName}</h2>
-        <p>{$money(t.amount)} in damages, paid to the bank if you lose. You <strong>walk on a 1–3
+        <h2>⚖️ {t.targetName}, you're sued for {t.sabotage ? "sabotaging" : "botching"} {t.jobName}</h2>
+        <p>{$money(t.amount)} in damages, paid to whoever sued you if you lose. You <strong>walk on a 1–3
           (50%)</strong>; a Slick Lawyer pushes that to 1–5. Defending costs a {$money(1)} legal fee.
           Concede and you just pay the {$money(t.amount)}.</p>
         <div class="row">

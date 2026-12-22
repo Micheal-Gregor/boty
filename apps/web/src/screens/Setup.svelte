@@ -1,17 +1,22 @@
 <script>
   import { newGame, services, backToMenu } from "../lib/store.js";
+  import { STYLES } from "@boty/engine/bots";
 
+  // Easiest first. Stars are measured in simulated tournaments (see STYLES in the engine's bot-planner.js).
   const strategies = [
-    { id: "balanced", label: "Balanced" },
-    { id: "equipment", label: "Equipment specialist" },
-    { id: "labor", label: "Labor shop" },
-  ];
+    { id: "balanced", label: "Balanced", stars: 1, blurb: "Takes the best job going and keeps the lights on. A gentle first game." },
+    { id: "equipment", label: "Equipment specialist", stars: 1, blurb: "Buys tools before people and stays small." },
+    { id: "labor", label: "Labor shop", stars: 1, blurb: "Hires early and buys tools only when a job needs them." },
+    ...Object.entries(STYLES).map(([id, s]) => ({ id, label: s.label, stars: s.stars, blurb: s.blurb })),
+  ].sort((a, b) => a.stars - b.stars);
+  const starsOf = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+  const styleOf = (id) => strategies.find((s) => s.id === id);
   const aiNames = ["Pettigrew Bros.", "Dot's Crew", "Crabtree Contracting", "Hollis & Sons", "Lundgren Trades"];
 
   const tiers = [
     { id: "steady", label: "Steady", blurb: "Dot's good word flows freely, bad word rarely bites, and you start with a little extra runway. A forgiving year." },
     { id: "standard", label: "Standard", blurb: "An even-handed Maple Hollow — word of mouth cuts both ways. The intended balance." },
-    { id: "cutthroat", label: "Cutthroat", blurb: "Dot's word dries up, Hettrick & Lundgren never forget a slight, and you open lean. Only the sharp survive." },
+    { id: "cutthroat", label: "Cutthroat", blurb: "No lucky breaks, more shared contracts, and more Favors to call in. You open lean, and rivals sue and sabotage more. Only the sharp survive." },
   ];
   let difficulty = $state("standard");
 
@@ -70,12 +75,13 @@
           {#each services as svc}<option value={svc}>{svc}</option>{/each}
         </select>
         {#if seat.kind === "ai"}
-          <select bind:value={seat.strategy}>
-            {#each strategies as st}<option value={st.id}>{st.label}</option>{/each}
+          <select class="style" bind:value={seat.strategy} aria-label="Opponent style">
+            {#each strategies as st}<option value={st.id}>{starsOf(st.stars)} {st.label}</option>{/each}
           </select>
         {:else}
           <span class="human-tag">— human seat</span>
         {/if}
+        {#if seat.kind === "ai"}<p class="style-blurb">{styleOf(seat.strategy)?.blurb}</p>{/if}
       </div>
     {/each}
   </div>
@@ -94,6 +100,9 @@
 </section>
 
 <style>
+  .seat { flex-wrap: wrap; }
+  .style { margin-left: 28px; }
+  .style-blurb { flex-basis: 100%; margin: 0 0 0 28px; color: var(--muted, #9aa0aa); font-size: 0.86em; }
   .difficulty { margin: 18px 0 6px; }
   .dlabel { font-weight: 700; color: var(--muted, #9aa0aa); font-size: 0.9em; }
   .tiers { display: flex; gap: 8px; margin: 8px 0; }
