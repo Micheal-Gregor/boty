@@ -13,7 +13,7 @@ import { recordResult, myProfile, licensed } from "./social.js";
 import { dealTownlife, townlifeForRound } from "./townlife.js";
 import { setMoneyRate } from "./money.js";
 import { npcIntroFor } from "./townsfolk.js";
-import { crewIdentity } from "./crew.js";
+import { crewIdentity, newCrew } from "./crew.js";
 import { session as authSession, user as authUser } from "./auth.js";
 import { supabaseReady } from "./supabase.js";
 import { onlineGame, onlineSeats, writeGameState, replaceSeats, fetchGameRow, leaveGame, heartbeatSeat, fetchSeats, claimHost, claimSession } from "./games.js";
@@ -683,6 +683,7 @@ function buildOnlineGame(row) {
   resetIds(); // deterministic entity ids across every client
   realGame = new Game(economy, onlineCfg.seats.map((s) => ({ name: s.name, service: s.trade })), { ...decks, difficulty: row.difficulty, seed: onlineCfg.seed, rotateFirst: true });
   realGame.state.flavor = flavor;
+  { const st = realGame.state; newCrew(onlineCfg.seed, () => st.crewIds); } // same seed + same moves → every client deals the same crew
   pending = [];
   game = recordable(realGame, pending);
   ai = {};
@@ -1090,13 +1091,15 @@ const handHas = (p, type) => p.hand.some((c) => c.type === type);
 export function newGame(seats, difficulty = "standard") {
   online = false; tutorialMode = false; // a local/hotseat game — not the online transport, not the tutorial
   unlockAudio(); // the Start click is our user gesture — lets the browser make sound
+  const seed = (Math.random() * 2 ** 32) >>> 0;
   game = new Game(economy, seats.map((s) => ({ name: s.name, service: s.service })), {
     ...decks,
     difficulty,
-    seed: (Math.random() * 2 ** 32) >>> 0,
+    seed,
     rotateFirst: true, // roll for first player + rotate the lead-off each round
   });
   game.state.flavor = flavor;
+  { const st = game.state; newCrew(seed, () => st.crewIds); }
   ai = {};
   declinedDamages.clear();
   dealTownlife(); // secretly deal this game's 6-of-12-per-season story of Maple Hollow
@@ -1133,6 +1136,7 @@ export function startTutorial() {
   resetIds();
   game = new Game(tutEconomy, [{ name: "You", service: "mechanic" }], { ...decks, difficulty: "steady", seed: (Math.random() * 2 ** 32) >>> 0, rotateFirst: true, scriptedDeck });
   game.state.flavor = flavor;
+  { const st = game.state; newCrew((Math.random() * 2 ** 32) >>> 0, () => st.crewIds); }
   ai = {}; declinedDamages.clear(); dealTownlife();
   lastScanned = 0; lastRoundShown = 0; firstRollShown = false; reckIntroShown = false;
   game.state.humanIds = game.state.players.map((p) => p.id);

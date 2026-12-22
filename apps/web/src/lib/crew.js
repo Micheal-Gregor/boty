@@ -1,9 +1,10 @@
-// Crew identities — every tradesperson gets a name and a one-line personality, derived from their
-// worker id so it's stable all game (and pairs with their pooled portrait). Purely cosmetic; the
+// Crew identities — every tradesperson gets a name, a face and a one-line personality, dealt fresh each
+// game (crewdeal.js) and stable all game. Purely cosmetic; the
 // engine never sees these. The FIRST name is drawn from the pool that MATCHES the worker's portrait
 // sex (see lib/crewpool.js — label a face female with a …_f / …-f filename; default is male), so a
 // woman's face never gets a man's name. Edit the pools freely.
-import { crewSex } from "./crewpool.js";
+import { crewSex, crewLook, crewPool, faceSex, setLook } from "./crewpool.js";
+import { dealCrew } from "./crewdeal.js";
 
 const MALE = [
   "Hank", "Dale", "Earl", "Cletus", "Vern", "Gus", "Floyd", "Roy",
@@ -47,8 +48,15 @@ const hash = (s, salt) => {
   return h;
 };
 
+/** A new game: shuffle the town's tradespeople. getIds → the engine's state.crewIds (join order). */
+export function newCrew(seed, getIds) {
+  setLook(dealCrew(seed, getIds, { faces: crewPool, male: MALE, female: FEMALE, last: LAST, flavor: FLAVOR }, faceSex));
+}
+
 /** Stable {name, flavor} for a worker id (e.g. "T5") — the first name matches the portrait's sex. */
 export function crewIdentity(id) {
+  const dealt = crewLook(id);
+  if (dealt && crewSex(id) === faceSex(dealt.face ?? "")) return { name: dealt.name, flavor: dealt.flavor };
   const s = String(id);
   const first = crewSex(id) === "f" ? FEMALE : MALE;
   return {

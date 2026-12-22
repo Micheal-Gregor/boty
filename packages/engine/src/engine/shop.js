@@ -64,6 +64,7 @@ export function hire(state, player) {
   assertSolvent(player, fee, "hire");
   cashOut(state, player, ACCT.COGS_LABOUR, fee, "Hire — sign-on fee");
   const t = createTradesman();
+  state.crewIds?.push(t.id);
   player.tradesmen.push(t);
   player.hiredThisTurn = true;
   autoAssignTools(player); // hand the new hire any idle tool

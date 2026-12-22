@@ -278,7 +278,9 @@ export function resolveCard(state, player, card) {
       releaseTradesman(state, player, retiree.id);
       for (const e of player.equipment) if (e.assigned_to === retiree.id) e.assigned_to = null; // free their tool — else it looks taken by a ghost
       player.tradesmen = player.tradesmen.filter((t) => t.id !== retiree.id);
-      player.tradesmen.push(createTradesman());
+      const hire = createTradesman();
+      state.crewIds?.push(hire.id);
+      player.tradesmen.push(hire);
       cashOut(state, player, ACCT.COGS_LABOUR, state.economy.sign_on_fee, "Retirement — replacement hire");
       return { type: "retirement", name: card.name, text: `👋 ${retiree.id} retired — hired a replacement for ${w(state.economy.sign_on_fee)}` };
     }

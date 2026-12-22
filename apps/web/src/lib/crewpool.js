@@ -15,16 +15,23 @@ export const crewPool = [...keys].sort();          // e.g. ["crew/tp (1)", "crew
 const present = new Set(crewPool);
 const sum = (s) => [...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0); // stable, order-independent
 
-/** The portrait key a worker id uses — an exact crew/<id> file wins; else a stable pooled face. */
+let look = () => null; // this game's deal (crew.js sets it when a game starts)
+export const setLook = (fn) => { look = fn; };
+export const crewLook = (id) => look(String(id));
+
+/** The portrait key a worker id uses — an exact crew/<id> file wins; else the face dealt this game. */
 export function crewKey(id) {
   const exact = `crew/${id}`;
   if (present.has(exact) || !crewPool.length) return exact;
+  const dealt = crewLook(id)?.face;
+  if (dealt) return dealt;
   return crewPool[sum(id) % crewPool.length];
 }
 
 /** The worker's portrait sex: 'f' if its filename is labelled female (…_f / …-f, or under crew/f/),
  *  else 'm' (the default when unlabelled). Names are drawn to match this. */
-export function crewSex(id) {
-  const k = crewKey(id).toLowerCase();
+export const crewSex = (id) => faceSex(crewKey(id));
+export function faceSex(face) {
+  const k = face.toLowerCase();
   return /\/f\//.test(k) || /[ _-]f$/.test(k) ? "f" : "m";
 }
