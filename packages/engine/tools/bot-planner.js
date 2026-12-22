@@ -39,15 +39,17 @@ const isOpen = (j) => OPEN.has(j.state);
 
 // Eight ways to run a shop. All share the same competence at running a shop; what differs is pace, nerve, and how each
 // one treats the other shops.
+// `stars` (1-5) is measured, not chosen: wins against an even share at mixed tables of 2-6, all eleven opponents.
+// 5 = 1.8x, 4 = 1.3-1.5x, 3 = 1.1-1.2x, 2 = 0.8x, 1 = 0.1x (the original bots). Re-measure after a balance change.
 export const STYLES = {
-  shopkeeper: { label: "Shopkeeper", blurb: "Minds its own shop and sues late payers. Treats group work like any other job.", seesContracts: false, suits: "always", sabotageBlind: true },
-  empire: { label: "Empire Builder", blurb: "Borrows early, grows fast, ignores the neighbours.", loanLeft: 18, reserve: 1, reserveBig: 1, warehouseLeft: 9, shopLeft: 7, hireLeft: 4, sabotage: false },
-  steady: { label: "Steady Hand", blurb: "Keeps a cushion, never over-builds, honours its contracts.", reserve: 3, reserveBig: 4, warehouseLeft: 99, paysLocals: true, sabotage: false },
-  neighbour: { label: "Good Neighbour", blurb: "Gives work to locals, pays on time, rescues partners, only sues when wronged.", regard: "friend", routing: "locals", paysLocals: true, suits: "wronged", sabotage: false },
-  grudge: { label: "Grudge Holder", blurb: "A good neighbour until you cross it. Then it comes for you.", regard: "grudge", routing: "locals", paysLocals: true, suits: "wronged" },
-  shark: { label: "Shark", blurb: "Everyone's loss is its gain: stalls, sues and sabotages the lot.", regard: "all", routing: "bank", suits: "always", wantsFavors: true },
-  giantkiller: { label: "Giant Killer", blurb: "Works with the pack, against whoever is in front.", regard: "leader", routing: "denyLeader", wantsFavors: true },
-  dealmaker: { label: "Deal Maker", blurb: "Does the sums each time: helps when helping pays, turns when it doesn't.", regard: "threat" },
+  shopkeeper: { label: "Shopkeeper", stars: 4, blurb: "Minds its own shop and sues late payers. Treats group work like any other job.", seesContracts: false, suits: "always", sabotageBlind: true },
+  empire: { label: "Empire Builder", stars: 3, blurb: "Borrows early, grows fast, ignores the neighbours.", loanLeft: 18, reserve: 1, reserveBig: 1, warehouseLeft: 9, shopLeft: 7, hireLeft: 4, sabotage: false },
+  steady: { label: "Steady Hand", stars: 2, blurb: "Keeps a cushion, never over-builds, honours its contracts.", reserve: 3, reserveBig: 4, warehouseLeft: 99, paysLocals: true, sabotage: false },
+  neighbour: { label: "Good Neighbour", stars: 4, blurb: "Gives work to locals, pays on time, rescues partners, only sues when wronged.", regard: "friend", routing: "locals", paysLocals: true, suits: "wronged", sabotage: false },
+  grudge: { label: "Grudge Holder", stars: 4, blurb: "A good neighbour until you cross it. Then it comes for you.", regard: "grudge", routing: "locals", paysLocals: true, suits: "wronged" },
+  shark: { label: "Shark", stars: 4, blurb: "Everyone's loss is its gain: stalls, sues and sabotages the lot.", regard: "all", routing: "bank", suits: "always", wantsFavors: true },
+  giantkiller: { label: "Giant Killer", stars: 3, blurb: "Works with the pack, against whoever is in front.", regard: "leader", routing: "denyLeader", wantsFavors: true },
+  dealmaker: { label: "Deal Maker", stars: 5, blurb: "Does the sums each time: helps when helping pays, turns when it doesn't.", regard: "threat" },
 };
 const tuned = new Map(Object.entries(STYLES).map(([k, v]) => [k, { ...DEFAULTS, ...v }]));
 export const styleOf = (name) => tuned.get(name) ?? DEFAULTS;
