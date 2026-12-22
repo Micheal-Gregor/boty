@@ -31,9 +31,10 @@ function pickSub(state, gc, trade) {
 export function routeOrDefer(state, plan, builder) {
   state.pendingRouting = state.pendingRouting ?? [];
   const isHuman = (state.humanIds ?? []).includes(plan.actorId);
-  if (isHuman && plan.portions.some((p) => p.choosable)) {
+  const isPlanner = (state.plannerIds ?? []).includes(plan.actorId); // an AI style that weighs its own routing (tools/bot-planner.js)
+  if ((isHuman || isPlanner) && plan.portions.some((p) => p.choosable)) {
     state.pendingRouting.push(plan);
-    return { text: plan.deferText, routing: null };
+    return { text: isHuman ? plan.deferText : plan.deferText.split(" — ")[0], routing: null };
   }
   const actor = state.players.find((p) => p.id === plan.actorId);
   // AI: sacrifice your own markup to deny the FRONT-RUNNER (the richest player) — but only if you're
@@ -70,7 +71,7 @@ export function startRouted(state, gc, card) {
 }
 
 /** Create the jobs/APs for a planned routed contract. `choices[trade] === "bank"` declines that local
- *  sub (the bank covers it — safe, no markup, denies the rival). Returns { text, routing }. */
+ *  sub (the bank covers it — safe and denies the rival, but you bill nothing for that portion). Returns { text, routing }. */
 export function buildRouted(state, plan, choices = {}) {
   const gc = state.players.find((p) => p.id === plan.actorId);
   if (!gc) return { text: "", routing: null };
@@ -81,10 +82,12 @@ export function buildRouted(state, plan, choices = {}) {
   const contract = { id, gc_id: gc.id, name: cardName, deadline_turn: state.turn + deadline, client_value: 0, commission: 0, portions: [], failed: false };
   const notes = []; const parts = [];
   const toBank = (trade, chosen) => {
-    contract.client_value += subVal;
+    // No local runs this trade → the client still pays you the base rate. Turn a local DOWN and the
+    // client pays the bank direct: safe, but nothing in it for you (else the bank always beats hiring).
+    if (!chosen) contract.client_value += subVal;
     contract.portions.push({ trade, bank: true, done: true });
     notes.push(`${trade} → the bank`);
-    parts.push({ trade, who: "The bank", kind: "bank", value: subVal, note: chosen ? "you kept it off the locals" : "no local trade — covered, no markup" });
+    parts.push({ trade, who: "The bank", kind: "bank", value: chosen ? 0 : subVal, note: chosen ? "you kept it off the locals — the client pays the bank" : "no local trade — covered, no markup" });
   };
   for (const por of plan.portions) {
     const trade = por.trade;
@@ -141,7 +144,7 @@ export function onRoutedPortionComplete(state, job) {
 function maybeCompleteRouted(state, c) {
   if (c.failed || !c.portions.every((p) => p.done)) return;
   const gc = state.players.find((p) => p.id === c.gc_id);
-  if (gc) {
+  if (gc && c.client_value > 0) {
     gc.invoices.push(createInvoice({ id: c.id, value: c.client_value }, state.turn, CLIENT_TERMS));
     accrue(state, gc, ACCT.AR, ACCT.REVENUE, c.client_value, `GC contract delivered (${c.id})`);
     state.log.push(`🏗️ ${gc.name}'s GC contract delivered in full — bills ${w(c.client_value)} (net-90)`);

@@ -52,11 +52,24 @@ export function accrue(state, player, drAcct, crAcct, amt, memo) {
   post(state, player, memo, [{ acct: drAcct, amt }, { acct: crAcct, amt: -amt }]);
 }
 
+// Running totals per ledger, so asking for a balance only reads the entries posted since last time.
+// Kept outside the game state: it never reaches a save, a replay or the wire.
+const totals = new WeakMap();
+
+function runningTotals(player) {
+  const ledger = player.ledger || [];
+  let t = totals.get(ledger);
+  if (!t || t.read > ledger.length) totals.set(ledger, (t = { read: 0, b: new Map() }));
+  for (; t.read < ledger.length; t.read++) for (const l of ledger[t.read].lines) t.b.set(l.acct, (t.b.get(l.acct) || 0) + l.amt);
+  return t.b;
+}
+
+/** Net balance of ONE account (debit positive), 0 if nothing has posted to it. */
+export const balanceOf = (player, acct) => runningTotals(player).get(acct) || 0;
+
 /** Net balance of every account (debit positive). */
 export function balances(player) {
-  const b = {};
-  for (const je of player.ledger || []) for (const l of je.lines) b[l.acct] = (b[l.acct] || 0) + l.amt;
-  return b;
+  return Object.fromEntries(runningTotals(player));
 }
 
 const sumRange = (b, lo, hi, sign) =>

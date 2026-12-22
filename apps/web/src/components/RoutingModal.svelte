@@ -31,7 +31,7 @@
       <p class="sub">
         You're {isIncident ? "the PM" : "the GC"}. Send a trade to the local pro — they earn it and you
         {isIncident ? "keep the PM fee in play" : "bank the markup"}, but a stall can sink the job (you'd sue).
-        Or hand it to the {isIncident ? "county" : "bank"}: safe, denies the rival{isIncident ? "" : ", but you forgo the markup"}.
+        Or hand it to the {isIncident ? "county" : "bank"}: safe, denies the rival{isIncident ? "" : ", but the client pays the bank for that part, not you"}.
         <strong>Due turn {plan.deadlineTurn}.</strong>
       </p>
       <div class="rt-rows">
@@ -48,7 +48,7 @@
                   {p.subName}{isIncident ? ` · NPC pays ${$money(val)}` : markup ? ` · +${$money(markup)} to you` : ""}
                 </button>
                 <button class="deny" class:on={choices[p.trade] === "bank"} onclick={() => set(p.trade, "bank")}>
-                  {isIncident ? "County" : "Bank"} · safe
+                  {isIncident ? "County · safe" : "Bank · safe, pays you nothing"}
                 </button>
               </div>
             {/if}

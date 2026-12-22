@@ -1,10 +1,12 @@
 <script>
   import { newGame, services, backToMenu } from "../lib/store.js";
+  import { STYLES } from "@boty/engine/bots";
 
   const strategies = [
     { id: "balanced", label: "Balanced" },
     { id: "equipment", label: "Equipment specialist" },
     { id: "labor", label: "Labor shop" },
+    ...Object.entries(STYLES).map(([id, s]) => ({ id, label: s.label, blurb: s.blurb })),
   ];
   const aiNames = ["Pettigrew Bros.", "Dot's Crew", "Crabtree Contracting", "Hollis & Sons", "Lundgren Trades"];
 
@@ -71,7 +73,7 @@
         </select>
         {#if seat.kind === "ai"}
           <select bind:value={seat.strategy}>
-            {#each strategies as st}<option value={st.id}>{st.label}</option>{/each}
+            {#each strategies as st}<option value={st.id} title={st.blurb}>{st.label}</option>{/each}
           </select>
         {:else}
           <span class="human-tag">— human seat</span>

@@ -17,7 +17,7 @@ import { chargeLevy, tickGlobals, levyDue } from "./globals.js";
 import { tickProjects, settleProjectsForBankrupt } from "./projects.js";
 import { tickCivics, settleCivicsForBankrupt } from "./civics.js";
 import { returnCrew, tickTheftEscalation } from "./crew.js";
-import { post, balances, ACCT } from "../state/ledger.js";
+import { post, balanceOf, ACCT } from "../state/ledger.js";
 
 /** Total recurring overhead a player owes each turn: rent + wages + rented-equipment fees. */
 export function overheadFor(state, player) {
@@ -42,7 +42,7 @@ export function recurringExpenses(state, player) {
   const o = overheadFor(state, player);
   const premiums = premiumsFor(player);
   const fines = (player.defects ?? []).reduce((s, d) => s + (d.fine ?? 0), 0);
-  const owed = -(balances(player)[ACCT.LOC] || 0);
+  const owed = -(balanceOf(player, ACCT.LOC));
   const interest = owed > 0 ? Math.ceil(owed * state.economy.line_of_credit.interest) : 0;
   const levy = levyDue(state);
   const capacity = findBuilding(state.economy, player.building).capacity + (player.capacityBonus ?? 0);

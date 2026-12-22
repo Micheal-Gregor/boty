@@ -7,7 +7,7 @@
 // `turnsLeft` timer expires; one with `turnsLeft: null` stands until cancelled.
 
 import { GameError, w } from "./economy.js";
-import { post, cashOut, balances, ACCT } from "../state/ledger.js";
+import { post, cashOut, balanceOf, ACCT } from "../state/ledger.js";
 
 /** Buyable persistent services. `premium` is charged each upkeep (overhead account). */
 export const SERVICES = {
@@ -88,7 +88,7 @@ export function trainingSpeedBonus(player) {
 /** The chance the bank CALLS the whole loan on the next draw — 5% per full draw-unit owed (after that
  *  draw). Rises each time you go back to the well. `additionalDraw` previews a not-yet-taken draw. */
 export function creditCallRisk(state, player, additionalDraw = 0) {
-  const owed = -(balances(player)[ACCT.LOC] || 0) + additionalDraw;
+  const owed = -(balanceOf(player, ACCT.LOC)) + additionalDraw;
   return 0.05 * Math.floor(owed / state.economy.line_of_credit.draw);
 }
 
@@ -99,7 +99,7 @@ export function drawCredit(state, player, amount) {
     { acct: ACCT.LOC, amt: -amount },
   ]);
   let line = `${player.name} drew ${w(amount)} on the line of credit`;
-  const owed = -(balances(player)[ACCT.LOC] || 0);
+  const owed = -(balanceOf(player, ACCT.LOC));
   const risk = creditCallRisk(state, player); // owed already includes this draw
   if (risk > 0 && (state.rng?.() ?? 1) < risk) {
     // The bank calls the loan: repay it ALL now, even into the red (→ bankruptcy at upkeep if uncovered).
@@ -114,7 +114,7 @@ export function drawCredit(state, player, amount) {
 
 /** Repay (some of) the line of credit: Dr line of credit / Cr cash. */
 export function repayCredit(state, player, amount) {
-  const owed = -(balances(player)[ACCT.LOC] || 0); // LOC carries a credit balance
+  const owed = -(balanceOf(player, ACCT.LOC)); // LOC carries a credit balance
   const pay = Math.min(amount, owed, player.cash);
   if (pay <= 0) throw new GameError(owed <= 0 ? "No line-of-credit balance to repay" : "No cash to repay with");
   post(state, player, "Line of credit — repayment", [
@@ -126,7 +126,7 @@ export function repayCredit(state, player, amount) {
 
 /** Year-end: force-settle the line of credit from cash so borrowed money can't win the game. */
 export function forceSettleCredit(state, player) {
-  const owed = -(balances(player)[ACCT.LOC] || 0);
+  const owed = -(balanceOf(player, ACCT.LOC));
   if (owed <= 0) return null;
   const pay = Math.min(owed, Math.max(0, player.cash));
   if (pay <= 0) return null;
@@ -139,7 +139,7 @@ export function forceSettleCredit(state, player) {
 
 /** Upkeep: charge interest on any outstanding line-of-credit balance. */
 export function chargeInterest(state, player, rate) {
-  const owed = -(balances(player)[ACCT.LOC] || 0);
+  const owed = -(balanceOf(player, ACCT.LOC));
   if (owed <= 0) return [];
   const interest = Math.ceil(owed * rate);
   if (interest <= 0) return [];

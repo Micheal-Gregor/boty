@@ -5,7 +5,7 @@
 import { writable, get } from "svelte/store";
 import { Game, profitAndLoss, balanceSheet, recurringExpenses, seasonFor, workerProductivity, findEquipment, classifyTermination, unionActive, recordable, replay, resetIds, whyNotReady } from "@boty/engine";
 import { settings } from "./settings.js";
-import { botActions } from "@boty/engine/bots";
+import { botActions, botResolve, isPlanner } from "@boty/engine/bots";
 import { loadContent } from "./content.js";
 import { unlockAudio, playSfx, playSting, playMusic } from "./sound.js";
 import { checkInvariants, noteRoundSurfaced } from "./invariants.js";
@@ -1102,6 +1102,7 @@ export function newGame(seats, difficulty = "standard") {
   lastScanned = 0; lastRoundShown = 0; firstRollShown = false; reckIntroShown = false;
   game.state.players.forEach((p, i) => { ai[p.id] = seats[i].strategy ?? null; });
   game.state.humanIds = game.state.players.filter((p) => !ai[p.id]).map((p) => p.id); // human seats DEFER contract routing to a modal
+  game.state.plannerIds = game.state.players.filter((p) => isPlanner(ai[p.id])).map((p) => p.id); // planning opponents choose who gets their contract work
   const ctx = game.start();
   push({ screen: "board", ctx, economy, error: null, aiActing: null, threat: null, picking: null, reckoning: null, final: null, court: null }); // reset the display economy (a prior tutorial may have set the 6-round one)
   const fr = buildFirstRoll(); if (fr) enqueuePopup(fr); // the opening "who goes first" dice
@@ -1478,26 +1479,28 @@ async function advanceUntilHuman(initialCtx) {
     }
 
     const before = game.state.log.length;
-    if (game.settleCases.length) game.autoResolveSettle();
-    if (game.estateCases.length) game.autoResolveEstate(); // a bot takes the bank's 50% on any estate claim
-    if (game.courtCases.length) game.autoResolveCourt();
-    if (game.damagesCases.length) game.autoResolveDamages();
-    if (game.poachCases.length) game.autoResolvePoach();
-    if (game.mayorCases.length) game.autoResolveMayor();
-    if (game.referralCases.length) game.autoResolveReferral(online ? undefined : (cid) => !!ai[cid]); // online: no callback (must serialize for replay) → auto-resolves all; local: only AI shops
     const humanIds = new Set(game.state.players.filter((x) => !ai[x.id]).map((x) => x.id));
-    try { botActions(game, ai[p.id], { humanIds, allowSueHumans: !online }); } catch { /* best effort */ }
+    const botOpts = {
+      humanIds, allowSueHumans: !online,
+      // online: no callback (must serialize for replay) → auto-resolves all; local: plain AI shops, plus this seat.
+      // A planning style answers its own referrals on its own turn.
+      answersFor: online ? undefined : (cid) => cid === p.id || (!!ai[cid] && !isPlanner(ai[cid])),
+    };
     // A bot may have sued a human (local only) — that opens a response window the human must answer
     // before play continues. Surface the defense modal and PAUSE the loop until they respond.
-    if (!online && game.state.pendingThreat) {
-      const t = game.state.pendingThreat;
+    const humanAnswers = async () => {
+      const t = online ? null : game.state.pendingThreat;
+      if (!t) return false;
       const tid = t.type === "sabotage" ? t.ownerId : t.type === "damages" ? t.contractorId : t.debtorId;
-      if (!ai[tid]) {
-        playSfx("gavel", 0.5);
-        push({ threat: viewThreat(t) });
-        await new Promise((res) => { threatResolver = res; });
-      }
-    }
+      if (ai[tid]) return false;
+      playSfx("gavel", 0.5);
+      push({ threat: viewThreat(t) });
+      await new Promise((res) => { threatResolver = res; });
+      return true;
+    };
+    do { botResolve(game, ai[p.id], botOpts); } while (await humanAnswers()); // each pass settles at least one claim
+    try { botActions(game, ai[p.id], botOpts); } catch { /* best effort */ }
+    await humanAnswers();
     const lines = game.state.log.slice(before).slice(-5); // this rival's moves this turn
 
     const ctx = game.endTurn();
